@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VideoDistance · 视频版本差异对比工作台</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo">VD</div>
+        <div>
+          <div class="brand-title">VideoDistance</div>
+          <div class="brand-sub">视频版 git diff · 跨删减时序对齐 + 局部篡改红框定位</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btnFfmpegStatus" class="status-pill" title="点击手动指定 ffmpeg.exe 路径">
+          <span class="status-dot"></span>
+          <span id="ffmpegStatusText">正在检测 FFmpeg...</span>
+        </button>
+        <button id="btnSwitchSetup" class="btn btn-ghost hidden">返回参数配置</button>
+        <button id="btnExportHtml" class="btn btn-primary hidden">导出离线 HTML 报告</button>
+      </div>
+    </header>
+
+    <!-- Main Body -->
+    <main class="main-content">
+      <!-- SETUP VIEW -->
+      <section id="setupView" class="setup-view">
+        <div class="setup-grid">
+          <!-- Left: Video Selection & Parameters -->
+          <div class="setup-left">
+            <div class="card">
+              <div class="card-title">1. 选择两路待对比视频</div>
+              <div class="video-inputs">
+                <div class="video-slot">
+                  <label>原版 / 基准视频 (Video A)</label>
+                  <div class="path-row">
+                    <input id="inputVideoA" type="text" placeholder="点击右侧按钮选择原版视频，或粘贴本地路径..." />
+                    <button id="btnPickA" class="btn btn-secondary">浏览...</button>
+                  </div>
+                  <div id="metaA" class="meta-chips empty">尚未加载视频</div>
+                </div>
+
+                <div class="video-slot">
+                  <label>对比版 / 修改版视频 (Video B)</label>
+                  <div class="path-row">
+                    <input id="inputVideoB" type="text" placeholder="点击右侧按钮选择删减/修改版视频，或粘贴本地路径..." />
+                    <button id="btnPickB" class="btn btn-secondary">浏览...</button>
+                  </div>
+                  <div id="metaB" class="meta-chips empty">尚未加载视频</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">2. 检测参数与字幕忽略区</div>
+
+              <div class="param-row">
+                <div class="param-group">
+                  <label>局部篡改灵敏度</label>
+                  <div class="seg-control" id="sensitivityControl">
+                    <button data-val="low">宽松</button>
+                    <button data-val="medium" class="active">标准 (推荐)</button>
+                    <button data-val="high">高敏</button>
+                  </div>
+                </div>
+
+                <div class="param-group">
+                  <label>精检采样帧率</label>
+                  <select id="selectFineFps">
+                    <option value="2">2 fps（极速，长电影推荐）</option>
+                    <option value="4" selected>4 fps（平衡，默认）</option>
+                    <option value="6">6 fps（精细，抓短镜头修改）</option>
+                    <option value="8">8 fps（超精细）</option>
+                  </select>
+                </div>
+
+                <div class="param-group">
+                  <label>分析分辨率</label>
+                  <select id="selectWidth">
+                    <option value="480" selected>480p（快速）</option>
+                    <option value="640">640p（更易检出极小目标）</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="slider-grid">
+                <div class="slider-item">
+                  <div class="slider-head">
+                    <label>顶部忽略区（台标/黑边）</label>
+                    <span id="valCropTop">0%</span>
+                  </div>
+                  <input id="rangeCropTop" type="range" min="0" max="35" step="1" value="0" />
+                </div>
+                <div class="slider-item">
+                  <div class="slider-head">
+                    <label>底部忽略区（屏蔽硬字幕差异）</label>
+                    <span id="valCropBottom">0%</span>
+                  </div>
+                  <input id="rangeCropBottom" type="range" min="0" max="35" step="1" value="0" />
+                </div>
+              </div>
+
+              <div class="action-bar">
+                <button id="btnStart" class="btn btn-primary btn-lg">开始智能比对</button>
+                <button id="btnCancel" class="btn btn-danger btn-lg hidden">取消分析</button>
+                <button id="btnViewLast" class="btn btn-ghost hidden">查看上次对比结果</button>
+              </div>
+
+              <!-- Live Progress -->
+              <div id="progressPanel" class="progress-panel hidden">
+                <div class="prog-top">
+                  <span id="progMessage">准备中...</span>
+                  <span id="progPct">0%</span>
+                </div>
+                <div class="prog-track">
+                  <div id="progBar" class="prog-fill" style="width:0%"></div>
+                </div>
+                <div class="prog-stats">
+                  <span id="progStage">阶段: 初始化</span>
+                  <span id="progCounters">已发现差异: 0</span>
+                  <span id="progElapsed">耗时: 0.0s</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Live Crop Mask Preview -->
+          <div class="setup-right">
+            <div class="card preview-card">
+              <div class="card-title">字幕/黑边忽略区实时预览</div>
+              <div class="preview-stage" id="previewStage">
+                <div id="previewEmpty" class="preview-empty">
+                  选择「原版视频 A」后，此处将加载预览画面<br/>
+                  拖动左侧滑块可直观框定需要屏蔽的字幕或台标区域
+                </div>
+                <img id="previewImg" class="hidden" alt="预览帧" />
+                <div id="maskTop" class="crop-mask mask-top hidden"><span>顶部忽略区</span></div>
+                <div id="maskBottom" class="crop-mask mask-bottom hidden"><span>底部字幕忽略区</span></div>
+              </div>
+              <div class="preview-foot">
+                <span class="muted">算法说明：</span>
+                <span class="muted">① 无落盘 2fps 指纹流式分段对齐，支持任意片头偏移与多段删减；② 亚秒级偏移校准 + 积分图局部 SSIM 与色度双路检测，精准揪出 P 掉香烟、加布料、改色调等局部修改。</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RESULT WORKSPACE VIEW -->
+      <section id="resultView" class="result-view hidden">
+        <!-- KPI Cards -->
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <!-- Dual Timeline -->
+        <div class="card timeline-card">
+          <div class="tl-header">
+            <strong>双时间轴对齐总览（点击色块/标记直接定位）</strong>
+            <div class="legend">
+              <span><i class="dot dot-matched"></i>匹配一致区间</span>
+              <span><i class="dot dot-deleted"></i>删减片段</span>
+              <span><i class="dot dot-inserted"></i>新增片段</span>
+              <span><i class="dot dot-replaced"></i>整段替换</span>
+              <span><i class="dot dot-visual"></i>画面局部修改</span>
+            </div>
+          </div>
+          <div class="tl-row">
+            <div class="tl-name">原版 A</div>
+            <div id="trackA" class="tl-track"></div>
+          </div>
+          <div class="tl-row">
+            <div class="tl-name">对比版 B</div>
+            <div id="trackB" class="tl-track"></div>
+          </div>
+        </div>
+
+        <!-- Master-Detail Diff Inspector -->
+        <div class="diff-workspace">
+          <aside class="event-sidebar card">
+            <div class="filter-tabs" id="filterTabs">
+              <button data-filter="all" class="active">全部</button>
+              <button data-filter="timeline">删减/新增</button>
+              <button data-filter="visual">画面修改</button>
+            </div>
+            <div id="eventList" class="event-list"></div>
+          </aside>
+
+          <section class="inspector-panel card">
+            <div class="inspector-head">
+              <div>
+                <h2 id="inspTitle">未选择事件</h2>
+                <div id="inspDesc" class="muted">点击左侧差异事件查看原图、对比图与红框热力图</div>
+              </div>
+              <div class="mode-switcher" id="modeSwitcher">
+                <button data-mode="wipe" class="active" title="快捷键 1">1 卷帘对比</button>
+                <button data-mode="heat" id="btnModeHeat" title="快捷键 2">2 红框热力图</button>
+                <button data-mode="sbs" title="快捷键 3">3 并排对比</button>
+                <button data-mode="blink" title="快捷键 4 / 空格闪烁">4 闪烁对比</button>
+              </div>
+            </div>
+
+            <div id="inspectorStage" class="inspector-stage"></div>
+
+            <div id="inspectorMeta" class="inspector-meta"></div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
