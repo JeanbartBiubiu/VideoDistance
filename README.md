@@ -1,5 +1,7 @@
 # VideoDistance
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+
 > **视频版 `git diff` 本地桌面客户端** —— 专为跨版本视频差异分析打造。自动跨越片头偏移、多段删减与插片完成精准时序对齐，并定位画面内的局部修改（BD vs TV 作画修正、审片修改核对、局部擦除/遮挡、文字花字变动），一键生成可交互的离线 HTML 差异报告。
 
 ## 项目背景
@@ -150,3 +152,11 @@ internal/
 ├── desktop/                     # 纯 Go Edge WebView2 HiDPI 窗口与 Win32 原生文件/保存弹窗
 └── server/                      # 本地回环 HTTP/SSE 服务与内嵌前端工作台 (web/)
 ```
+
+---
+
+## 许可协议
+
+本项目采用 **[MIT + NO CLAUDE License (`MITNC-1.0`)](LICENSE)**（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`）发布。
+
+除明确排除的主体（Anthropic, PBC 及其关联方、相关产品、爬虫、训练/评测管线与内部模型）外，其余所有个人与组织均享有与标准 MIT 协议一致的使用、修改、分发与商用权限。完整条款请参阅 [LICENSE](LICENSE)。
